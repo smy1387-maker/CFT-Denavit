@@ -1,3 +1,4 @@
+
 name: Build Denavit DLL
 
 on:
@@ -30,6 +31,12 @@ jobs:
           $root = "$PWD/OpenSees"
           $core = "$root/DEVELOPER/core"
           $src = "$PWD/OpenSees-Packages/changManderConcrete01"
+
+          $domain = "$core/Domain.cpp"
+          $text = Get-Content $domain -Raw
+          $text = $text.Replace("OPS_printSectionForceDeformation(s, flag);", "")
+          $text = $text.Replace("OPS_printCrdTransf(s, flag);", "")
+          Set-Content -Path $domain -Value $text
 
           New-Item -ItemType Directory -Force build
           Set-Location build
