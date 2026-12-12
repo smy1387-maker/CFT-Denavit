@@ -1,1 +1,58 @@
+name: Build Shen DLL
 
+"on":
+  workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/build_shen.yml'
+
+jobs:
+  build:
+    runs-on: windows-2022
+    steps:
+      - name: Download OpenSees
+        run: git clone --depth 1 --branch v3.8.0 https://github.com/OpenSees/OpenSees.git
+
+      - name: Download Denavit
+        run: git clone --depth 1 https://github.com/denavit/OpenSees-Packages.git
+
+      - name: Configure MSVC x64
+        uses: ilammy/msvc-dev-cmd@v1
+        with:
+          arch: x64
+
+      - name: Compile DLL
+        shell: pwsh
+        run: |
+          $root = "$PWD/OpenSees"
+          $core = "$root/DEVELOPER/core"
+          $src = "$PWD/OpenSees-Packages/shenSteel01"
+          $domain = "$core/Domain.cpp"
+          $text = Get-Content $domain -Raw
+          $text = $text.Replace("OPS_printSectionForceDeformation(s, flag);", "")
+          $text = $text.Replace("OPS_printCrdTransf(s, flag);", "")
+          Set-Content -Path $domain -Value $text
+          New-Item -ItemType Directory -Force build
+          Set-Location build
+          $files = Get-ChildItem $core -Filter *.cpp |
+            ForEach-Object { $_.FullName }
+          & cl.exe /nologo /LD /MD /EHsc /O2 `
+            /D_USRDLL /DWIN32 /D_CRT_SECURE_NO_WARNINGS `
+            "/I$core" `
+            "/I$root/SRC" `
+            "/I$root/SRC/material/section" `
+            "$src/shenSteel01.cpp" `
+            $files `
+            /link /MACHINE:X64 `
+            /OUT:shenSteel01.dll
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
+          dumpbin /exports shenSteel01.dll
+
+      - name: Upload DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: Shen-OpenSees38-x64
+          path: build/shenSteel01.dll
+          if-no-files-found: error
