@@ -11,13 +11,11 @@ jobs:
     runs-on: windows-2022
 
     steps:
-      - name: Download OpenSees 3.8.0
-        shell: pwsh
+      - name: Download OpenSees
         run: |
           git clone --depth 1 --branch v3.8.0 https://github.com/OpenSees/OpenSees.git
 
-      - name: Download Denavit source
-        shell: pwsh
+      - name: Download Denavit
         run: |
           git clone --depth 1 https://github.com/denavit/OpenSees-Packages.git
 
@@ -29,7 +27,8 @@ jobs:
       - name: Compile DLL
         shell: pwsh
         run: |
-          $core = "$PWD/OpenSees/DEVELOPER/core"
+          $root = "$PWD/OpenSees"
+          $core = "$root/DEVELOPER/core"
           $src = "$PWD/OpenSees-Packages/changManderConcrete01"
 
           New-Item -ItemType Directory -Force build
@@ -41,6 +40,8 @@ jobs:
           & cl.exe /nologo /LD /MD /EHsc /O2 `
             /D_USRDLL /DWIN32 /D_CRT_SECURE_NO_WARNINGS `
             "/I$core" `
+            "/I$root/SRC" `
+            "/I$root/SRC/material/section" `
             "$src/changManderConcrete01.cpp" `
             $files `
             /link /MACHINE:X64 `
