@@ -9,6 +9,7 @@ name: Build Shen DLL
 jobs:
   build:
     runs-on: windows-2022
+
     steps:
       - name: Download OpenSees
         run: git clone --depth 1 --branch v3.8.0 https://github.com/OpenSees/OpenSees.git
@@ -27,15 +28,29 @@ jobs:
           $root = "$PWD/OpenSees"
           $core = "$root/DEVELOPER/core"
           $src = "$PWD/OpenSees-Packages/shenSteel01"
+
+          $steel = "$src/shenSteel01.cpp"
+          $code = Get-Content $steel -Raw
+          $patched = $code.Replace('OPS_GetStringCopy(&sData) != 0', '(sData = const_cast<char*>(OPS_GetString())) == nullptr')
+
+          if ($patched -eq $code) {
+            throw "String parser patch not applied. Check source."
+          }
+
+          Set-Content -Path $steel -Value $patched
+
           $domain = "$core/Domain.cpp"
           $text = Get-Content $domain -Raw
           $text = $text.Replace("OPS_printSectionForceDeformation(s, flag);", "")
           $text = $text.Replace("OPS_printCrdTransf(s, flag);", "")
           Set-Content -Path $domain -Value $text
+
           New-Item -ItemType Directory -Force build
           Set-Location build
+
           $files = Get-ChildItem $core -Filter *.cpp |
             ForEach-Object { $_.FullName }
+
           & cl.exe /nologo /LD /MD /EHsc /O2 `
             /D_USRDLL /DWIN32 /D_CRT_SECURE_NO_WARNINGS `
             "/I$core" `
@@ -45,10 +60,16 @@ jobs:
             $files `
             /link /MACHINE:X64 `
             /OUT:shenSteel01.dll
+
           if ($LASTEXITCODE -ne 0) {
             exit $LASTEXITCODE
           }
+
           dumpbin /exports shenSteel01.dll
+
+          if ($LASTEXITCODE -ne 0) {
+            exit $LASTEXITCODE
+          }
 
       - name: Upload DLL
         uses: actions/upload-artifact@v4
